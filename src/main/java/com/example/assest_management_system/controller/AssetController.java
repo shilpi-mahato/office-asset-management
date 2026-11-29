@@ -21,6 +21,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import com.example.assest_management_system.dto.MyAssetResponse;
+import com.example.assest_management_system.dto.AllocationHistoryResponse;
 
 @RestController
 @RequestMapping("/assets")
@@ -30,6 +32,35 @@ public class AssetController {
     private final AssetService service;
 
     // The role check is on each method (not the class), because Step 7 adds GET /assets/my for employees
+
+
+
+    // ADMIN: View complete allocation history of a particular asset
+    @GetMapping("/{id}/history")
+    @PreAuthorize("hasRole('ADMIN')")
+    public PageResponse<AllocationHistoryResponse> history(
+            @PathVariable Long id,
+            @PageableDefault(size = 10, sort = "allocatedAt",
+                    direction = org.springframework.data.domain.Sort.Direction.ASC)
+            Pageable pageable) {
+
+        return service.history(id, pageable);
+    }
+
+
+
+    // EMPLOYEE: View assets currently assigned to the logged-in employee
+    @GetMapping("/my")
+    @PreAuthorize("hasRole('EMPLOYEE')")
+    public PageResponse<MyAssetResponse> myAssets(
+            @PageableDefault(size = 10, sort = "allocatedAt",
+                    direction = org.springframework.data.domain.Sort.Direction.DESC)
+            Pageable pageable) {
+
+        return service.myAssets(pageable);
+    }
+
+
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)

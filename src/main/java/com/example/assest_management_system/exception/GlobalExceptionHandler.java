@@ -4,7 +4,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
 
-import org.springframework.data.core.PropertyReferenceException;
+import org.springframework.dao.InvalidDataAccessApiUsageException;
+import org.springframework.data.mapping.PropertyReferenceException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -26,6 +27,24 @@ import java.util.List;
 public class GlobalExceptionHandler {
 
     // ----- Our own exceptions -----
+
+    @ExceptionHandler(InvalidDataAccessApiUsageException.class)
+    public ResponseEntity<ApiErrorResponse> handleInvalidQueryUsage(
+            InvalidDataAccessApiUsageException ex, HttpServletRequest request) {
+
+        // Only treat it as the client's mistake if the cause is a bad sort/property name
+        Throwable t = ex;
+        while (t != null) {
+            if (t instanceof PropertyReferenceException
+                    || (t.getMessage() != null && t.getMessage().contains("Could not resolve attribute"))) {
+                return build(HttpStatus.BAD_REQUEST, "Invalid sort field", request);
+            }
+            t = t.getCause();
+        }
+        log.error("Unexpected data access error on {}", request.getRequestURI(), ex);
+        return build(HttpStatus.INTERNAL_SERVER_ERROR,
+                "Something went wrong. Please try again later.", request);
+    }
 
     @ExceptionHandler(ResourceNotFoundException.class)
     public ResponseEntity<ApiErrorResponse> handleNotFound(ResourceNotFoundException ex, HttpServletRequest request) {
